@@ -130,8 +130,14 @@ struct BatteryReading {
 
     var minutesTo80: Int? { minutes(to: 80) }
 
+    // macOS can keep charging a little as it reaches the limit. Well past it, macOS is charging to full on purpose.
+    func isFinishing(limit: Int?) -> Bool {
+        guard state == .charging, let limit, let percent else { return false }
+        return (limit...limit + 1).contains(percent)
+    }
+
     func minutesUntilCharged(limit: Int?) -> Int? {
-        guard state == .charging else { return nil }
+        guard state == .charging, !isFinishing(limit: limit) else { return nil }
         if let limit, (percent ?? 0) < limit { return minutes(to: limit) }
         return minutesToFull
     }
@@ -161,6 +167,7 @@ struct BatteryReading {
             }
             return "Not Charging"
         case .charging:
+            if let limit, isFinishing(limit: limit) { return "Charged to \(limit)% Limit" }
             guard let minutes = minutesUntilCharged(limit: limit) else { return "Charging" }
             if let limit, (percent ?? 0) < limit { return "About \(formatMinutes(minutes)) until \(limit)% limit" }
             return "\(formatMinutes(minutes)) until full"
@@ -175,6 +182,51 @@ struct BatteryReading {
             return minutesToEmpty.map { "\(formatMinutes($0)) remaining" } ?? "Estimating time remaining…"
         case .unknown: return "No reading"
         }
+    }
+}
+
+// Works out the time left from the power used over the last two minutes, so it reacts faster than macOS's own estimate.
+struct LiveEstimate {
+    static let window = 120.0, needed = 20.0
+    private var uses: [(date: Date, milliamps: Double, seconds: Double)] = []
+    private var last: Date?
+    private var shown: (minutes: Int, date: Date)?
+    private var hasRestarted = false
+
+    // After Low Power Mode changes or the charger comes out, what was used before says little about what's next.
+    mutating func restart() {
+        uses = []
+        last = nil
+        shown = nil
+        hasRestarted = true
+    }
+
+    mutating func update(_ r: inout BatteryReading, now: Date = .now) {
+        guard r.state == .draining, !r.pluggedIn, let mA = r.milliamps, let percent = r.percent, let capacity = r.maxMAh else {
+            if last != nil { restart() }
+            return
+        }
+        if let last {
+            let seconds = now.timeIntervalSince(last)
+            // A long gap means the Mac was asleep.
+            if seconds > 30 || seconds < 0 { restart() } else { uses.append((now, Double(-mA), seconds)) }
+        }
+        last = now
+        uses.removeAll { now.timeIntervalSince($0.date) > Self.window }
+        let seconds = uses.reduce(0) { $0 + $1.seconds }
+        guard seconds >= Self.needed else {
+            // Just after opening, macOS's estimate is better than nothing.
+            if hasRestarted { r.minutesToEmpty = nil }
+            return
+        }
+        if shown.map({ now.timeIntervalSince($0.date) >= 15 }) ?? true {
+            let average = uses.reduce(0) { $0 + $1.milliamps * $1.seconds } / seconds
+            guard average > 0 else { return }
+            let exact = Double(percent) / 100 * Double(capacity) / average * 60
+            // Steps of 5 minutes keep it from flickering.
+            shown = (exact > 60 ? Int((exact / 5).rounded()) * 5 : max(1, Int(exact.rounded())), now)
+        }
+        r.minutesToEmpty = shown?.minutes
     }
 }
 

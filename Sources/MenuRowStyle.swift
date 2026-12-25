@@ -45,3 +45,18 @@ extension Text {
         font(.system(size: 13, weight: .semibold)).foregroundStyle(.primary)
     }
 }
+
+// Shown until the password has been entered once, so the setup window isn't a surprise.
+struct PasswordNote: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "lock.fill").imageScale(.small).accessibilityHidden(true)
+            Text(text)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+}

@@ -4,12 +4,16 @@ import WebKit
 @MainActor
 final class Setup: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     static let shared = Setup()
+    // What was clicked in the menu, if that's why the window opened.
+    enum Reason: String { case lowPower, limits }
+
     static let windowID = NSUserInterfaceItemIdentifier("setup")
 
     private var iconHidden = false
     private var controlsAllowed = false
     private var waiting = false
     private var declined = false
+    private var reason: Reason?
     private var window: SetupWindow?
     private var page: SetupPage?
     private var isDrawn = false
@@ -25,7 +29,8 @@ final class Setup: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         if !UserDefaults.standard.bool(forKey: "setupShown"), !isComplete { show() }
     }
 
-    func show(onApproval: (() -> Void)? = nil) {
+    func show(for reason: Reason? = nil, onApproval: (() -> Void)? = nil) {
+        self.reason = reason
         UserDefaults.standard.set(true, forKey: "setupShown")
         self.onApproval = onApproval
         if !waiting { declined = false }
@@ -47,6 +52,8 @@ final class Setup: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         window = nil
         page = nil
         isDrawn = false
+        // Back to only the menu bar.
+        NSApplication.shared.setActivationPolicy(.accessory)
     }
 
     private func approve() {
@@ -60,6 +67,7 @@ final class Setup: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
             declined = !approved
             check()
             draw()
+            stayOnTop()
             if approved {
                 onApproval?()
                 onApproval = nil
@@ -119,15 +127,37 @@ final class Setup: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         }
     }
 
+    // During setup, Battery+ is in the Dock and Command-Tab, so the window can always be found again.
     private func present() {
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+        NSApplication.shared.setActivationPolicy(.regular)
+        bringForward()
         window?.makeFirstResponder(page)
+    }
+
+    // When the password box closes, macOS goes back to another app, sometimes a moment later.
+    // Staying above everything for a few seconds means the result is always seen.
+    private func stayOnTop() {
+        guard let window else { return }
+        window.level = .floating
+        bringForward()
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            if !NSApplication.shared.isActive { bringForward() }
+            try? await Task.sleep(for: .seconds(5))
+            window.level = .normal
+        }
+    }
+
+    func bringForward() {
+        guard isDrawn, let window else { return }
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
     }
 
     private func draw() {
         guard isDrawn else { return }
-        let state = "{icon:\(iconHidden),controls:\(controlsAllowed),waiting:\(waiting),declined:\(declined),limits:\(ChargeLimit.canGoLower)}"
+        let state = "{icon:\(iconHidden),controls:\(controlsAllowed),waiting:\(waiting),declined:\(declined),limits:\(ChargeLimit.canGoLower),reason:'\(reason?.rawValue ?? "")'}"
         page?.evaluateJavaScript("show(\(state))") { _, _ in }
     }
 
@@ -173,5 +203,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MenuPlacement.shared.start()
             Setup.shared.showOnFirstLaunch()
         }
+    }
+
+    // Clicking the Dock icon, or opening the app again, brings the setup window back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        MainActor.assumeIsolated { Setup.shared.bringForward() }
+        return true
     }
 }

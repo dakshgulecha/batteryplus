@@ -81,7 +81,11 @@ struct ChargeLimitSection: View {
         let shown = monitor.draggedLimit ?? current
         let marks = choices.first == ChargeLimit.lowest ? Array(stride(from: 0, through: 100, by: 20)) : choices
         VStack(alignment: .leading, spacing: 2) {
-            Text("Charge Limit").menuHeading()
+            HStack {
+                Text("Charge Limit").menuHeading()
+                Spacer()
+                if monitor.limitsLocked { PasswordNote("Password once for under 80%") }
+            }
             Text(caption(shown)).font(.caption).foregroundStyle(.secondary)
             Slider(value: Binding(get: { slider.position }, set: { monitor.dragLimit(to: $0) }),
                    in: Double(marks[0])...Double(marks[marks.count - 1])) {

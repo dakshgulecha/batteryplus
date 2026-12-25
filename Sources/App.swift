@@ -44,6 +44,8 @@ final class Monitor: ObservableObject {
     @Published var confirming: String?
     @Published var quitting: Set<String> = []
     @Published var note: String?
+    @Published private(set) var lowPowerLocked = false
+    @Published private(set) var limitsLocked = false
     @Published var switchingPower = false
     @Published var chargingToFull = false
     @Published var showApps = UserDefaults.standard.object(forKey: "showApps") as? Bool ?? true {
@@ -81,6 +83,8 @@ final class Monitor: ObservableObject {
     private let sensors = Sensors()
     private var timer: Timer?
     private var ticks = 0
+    private var estimate = LiveEstimate()
+    private var wasLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     init() {
         refresh()
@@ -112,11 +116,20 @@ final class Monitor: ObservableObject {
         if redraw { objectWillChange.send() }
         var new = BatteryReading.current()
         if let live = sensors?.read() { new?.apply(live) }
+        let isLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        if isLowPower != wasLowPower {
+            wasLowPower = isLowPower
+            estimate.restart()
+        }
+        if new != nil { estimate.update(&new!) }
         reading = new
         if let new { history.add(new) }
         if chargingToFull, new?.pluggedIn != true || new?.state == .full { chargingToFull = false }
         updateMenuBar()
         syncSlider()
+        let powerLocked = !Permission.allowsLowPower, lowerLocked = ChargeLimit.canGoLower && !Permission.allowsLimits
+        if powerLocked != lowPowerLocked { lowPowerLocked = powerLocked }
+        if lowerLocked != limitsLocked { limitsLocked = lowerLocked }
         if redraw {
             usbDevices = Energy.usbDevices()
             brightness = DisplayBrightness()
@@ -204,7 +217,7 @@ final class Monitor: ObservableObject {
         if needsHelper, !Permission.allowsLimits {
             draggedLimit = nil
             syncSlider()
-            Setup.shared.show {
+            Setup.shared.show(for: .limits) {
                 self.draggedLimit = limit
                 self.applyLimit()
             }
@@ -247,7 +260,7 @@ final class Monitor: ObservableObject {
                 for _ in 0..<10 where lowPower != target { try? await Task.sleep(for: .seconds(0.3)) }
                 if lowPower != target { note = "Low Power Mode wasn't changed." }
             } else {
-                Setup.shared.show {
+                Setup.shared.show(for: .lowPower) {
                     if self.lowPower != target { self.toggleLowPower() }
                 }
             }
@@ -297,10 +310,12 @@ struct BatteryPlusApp: App {
 
 struct MenuBarLabel: View {
     @ObservedObject var item: MenuBarItem
+    // Makes the space after the battery match the space between the labels.
+    static let gap: CGFloat = 6
 
     var body: some View {
         HStack {
-            Image(nsImage: item.icon.image(handDrawn: item.isHandDrawn))
+            Image(nsImage: item.icon.image(handDrawn: item.isHandDrawn, gap: item.text.isEmpty ? 0 : Self.gap))
                 .accessibilityLabel(item.icon.description)
             if !item.text.isEmpty { Text(item.text).monospacedDigit() }
         }
@@ -433,6 +448,8 @@ struct Panel: View {
                     Spacer()
                     if monitor.switchingPower {
                         ProgressView().controlSize(.small)
+                    } else if monitor.lowPowerLocked {
+                        PasswordNote("Password once")
                     }
                 }
                 .contentShape(Rectangle())
@@ -531,7 +548,7 @@ struct Panel: View {
             row("To \(limit)%", arrival(minutes, prefix: "about "))
         } else if r.state == .draining {
             let left = formatMinutes(r.minutesToEmpty)
-            row("Time left", r.emptyTime().map { "\(left), until \(formatClock($0))" } ?? left)
+            row("Time left", r.emptyTime().map { "\(left), until \(formatClock($0))" } ?? (r.pluggedIn ? left : "Estimating…"))
         } else {
             let target = monitor.activeLimit ?? 80
             let reached = (r.percent ?? 0) >= target

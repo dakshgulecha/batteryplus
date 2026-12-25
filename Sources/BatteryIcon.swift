@@ -31,9 +31,9 @@ struct IconState: Equatable {
         var boltShift = 0.95
     }
 
-    func image(style: Style = Style()) -> NSImage {
+    func image(style: Style = Style(), gap: CGFloat = 0) -> NSImage {
         let color: NSColor = tint == .yellow ? .systemYellow : tint == .red ? .systemRed : .black
-        let image = NSImage(size: NSSize(width: 25.5, height: 14), flipped: false) { _ in
+        let image = NSImage(size: NSSize(width: 25.5 + gap, height: 14), flipped: false) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             draw(in: context, color: color, style: style)
             return true

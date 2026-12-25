@@ -19,7 +19,7 @@ if [[ "$(uname -m)" != "arm64" ]]; then
     exit 1
 fi
 
-version="1.0.1"
+version="1.0.2"
 contents="Battery+.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 cp Icon/AppIcon.icns Setup/setup.html "$contents/Resources/"
@@ -39,7 +39,7 @@ cat > "$contents/Info.plist" <<PLIST
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
-    <key>CFBundleVersion</key><string>2</string>
+    <key>CFBundleVersion</key><string>3</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
 </dict></plist>

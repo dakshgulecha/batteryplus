@@ -1,11 +1,11 @@
 import AppKit
 
 extension IconState {
-    func image(handDrawn: Bool) -> NSImage { handDrawn ? handDrawnImage() : image() }
+    func image(handDrawn: Bool, gap: CGFloat = 0) -> NSImage { handDrawn ? handDrawnImage(gap: gap) : image(gap: gap) }
 
     // Drawn in color, so macOS can't recolor it. It has to be redrawn when the menu bar turns light or dark.
-    private func handDrawnImage() -> NSImage {
-        let image = NSImage(size: NSSize(width: 31, height: 18), flipped: true) { _ in
+    private func handDrawnImage(gap: CGFloat) -> NSImage {
+        let image = NSImage(size: NSSize(width: 31 + gap, height: 18), flipped: true) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             let isDark = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             drawByHand(in: context, isDark: isDark)

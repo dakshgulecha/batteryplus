@@ -21,6 +21,7 @@ enum MenuBarExtraItem: String, CaseIterable, Identifiable {
         case .time:
             let minutes = r.minutesUntilDrained(limit: limit) ?? r.minutesUntilCharged(limit: limit)
                 ?? (r.state == .draining && !r.pluggedIn ? r.minutesToEmpty : nil)
+            if minutes == nil, r.state == .draining, !r.pluggedIn { return "–:––" }
             return minutes.map { String(format: "%d:%02d", $0 / 60, $0 % 60) }
         case .temperature:
             return r.celsius.map { formatTemperature($0, unit: false) }

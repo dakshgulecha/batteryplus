@@ -171,5 +171,47 @@ check("menu left alone when clicking inside it", menuX(700, icon: 42, mouse: 100
 check("menu left alone without an icon width", menuX(700, icon: 0, mouse: 1000) == 700)
 check("menu stays on screen", menuX(1340, icon: 20, mouse: 1650) == 1352)
 
+func using(_ mA: Int, percent: Int = 80, pluggedIn: Bool = false) -> BatteryReading {
+    reading(["InstantAmperage": -mA, "CurrentCapacity": percent, "AppleRawMaxCapacity": 4000, "AvgTimeToEmpty": 200, "ExternalConnected": pluggedIn])
+}
+var live = LiveEstimate()
+func run(_ mA: Int, from start: Int, to end: Int, every step: Int = 1, percent: Int = 80) -> BatteryReading {
+    var last = using(mA, percent: percent)
+    for second in stride(from: start, through: end, by: step) {
+        last = using(mA, percent: percent)
+        live.update(&last, now: noon.addingTimeInterval(Double(second)))
+    }
+    return last
+}
+check("macOS's time at first", run(1000, from: 0, to: 10).minutesToEmpty == 200)
+check("live time after 20 seconds", run(1000, from: 11, to: 60).minutesToEmpty == 190)
+live.restart()
+let switching = run(400, from: 61, to: 75)
+check("estimating after Low Power changes", switching.minutesToEmpty == nil && switching.status(limit: 80) == "Estimating time remaining…"
+      && MenuBarExtraItem.time.text(switching, limit: 80) == "–:––")
+check("new time soon after", run(400, from: 76, to: 90).minutesToEmpty == 480)
+check("works with the menu closed", run(400, from: 93, to: 150, every: 3).minutesToEmpty == 480)
+check("a short burst doesn't take over", (300...480).contains(run(1500, from: 151, to: 165).minutesToEmpty ?? 0))
+check("exact minutes in the last hour", run(3000, from: 166, to: 400, percent: 20).minutesToEmpty == 16)
+check("estimating after sleep", run(400, from: 4000, to: 4005).minutesToEmpty == nil)
+var charging = using(-2000, pluggedIn: true)
+live.update(&charging, now: noon.addingTimeInterval(4006))
+check("nothing to estimate while charging", charging.minutesToEmpty == 200)
+
+func charging(_ percent: Int) -> BatteryReading {
+    reading(["InstantAmperage": 900, "CurrentCapacity": percent, "AvgTimeToFull": 70, "ExternalConnected": true])
+}
+let everything = Set(MenuBarExtraItem.allCases)
+check("limit reached while still charging a little", [80, 81].allSatisfy {
+    charging($0).status(limit: 80) == "Charged to 80% Limit" && charging($0).finishTime(limit: 80) == nil
+        && MenuBarExtraItem.time.text(charging($0), limit: 80) == nil
+})
+let stopped = reading(["InstantAmperage": 0, "CurrentCapacity": 80, "AvgTimeToFull": 70, "ExternalConnected": true])
+check("no time in the menu bar at the limit", stopped.status(limit: 80) == "Charged to 80% Limit"
+      && !MenuBarExtraItem.text(for: everything, stopped, limit: 80).contains(":"))
+check("time shown before the limit", MenuBarExtraItem.time.text(charging(75), limit: 80) != nil)
+check("time until full when macOS charges past the limit", charging(90).status(limit: 80) == "\(formatMinutes(70)) until full")
+check("time until full without a limit", charging(80).status(limit: nil) == "\(formatMinutes(70)) until full")
+
 print(failures == 0 ? "All passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)
