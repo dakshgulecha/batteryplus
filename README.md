@@ -1,6 +1,5 @@
 <h1 align="center"><img src="docs/icon.png" width="64" align="absmiddle" alt=""> Battery+</h1>
-<p align="center">A replacement for the macOS battery icon that shows how much power your Mac is actually drawing.</p>
-<p align="center"><a href="https://dakshgulecha.github.io/batteryplus/">See it in action</a></p>
+<p align="center">A replacement for the macOS battery icon that shows how much power your Mac is actually drawing. <a href="https://dakshgulecha.github.io/batteryplus/">See it in action</a></p>
 
 <p align="center"><img src="docs/screenshot.png" width="760" alt="The Battery+ menu while charging, with the charger's power breakdown, and on battery"></p>
 
