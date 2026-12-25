@@ -19,10 +19,10 @@ if [[ "$(uname -m)" != "arm64" ]]; then
     exit 1
 fi
 
-version="1.0"
+version="1.0.1"
 contents="Battery+.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
-cp Icon/AppIcon.icns "$contents/Resources/"
+cp Icon/AppIcon.icns Setup/setup.html "$contents/Resources/"
 objects=$(mktemp -d)
 trap 'rm -rf "$objects"' EXIT
 clang -arch arm64 -fobjc-arc -O2 -mmacosx-version-min=14.0 -c Sources/SystemBattery.m -o "$objects/SystemBattery.o"
@@ -39,7 +39,7 @@ cat > "$contents/Info.plist" <<PLIST
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
 </dict></plist>

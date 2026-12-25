@@ -1,15 +1,18 @@
-import SwiftUI
+import WebKit
 
+// The window shown on first launch. The drawing is Setup/setup.html, because its wobbly lines need SVG filters.
 @MainActor
-final class Setup: ObservableObject {
+final class Setup: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     static let shared = Setup()
     static let windowID = NSUserInterfaceItemIdentifier("setup")
 
-    @Published private(set) var iconHidden = false
-    @Published private(set) var controlsAllowed = false
-    @Published private(set) var waiting = false
-    @Published private(set) var declined = false
-    private var window: NSWindow?
+    private var iconHidden = false
+    private var controlsAllowed = false
+    private var waiting = false
+    private var declined = false
+    private var window: SetupWindow?
+    private var page: SetupPage?
+    private var isDrawn = false
     private var timer: Timer?
     private var onApproval: (() -> Void)?
 
@@ -27,12 +30,12 @@ final class Setup: ObservableObject {
         self.onApproval = onApproval
         if !waiting { declined = false }
         check()
-        let window = self.window ?? makeWindow()
-        self.window = window
-        if !window.isVisible { window.center() }
+        if window == nil { makeWindow() }
         startChecking()
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        if isDrawn {
+            draw()
+            present()
+        }
     }
 
     func close() {
@@ -40,17 +43,23 @@ final class Setup: ObservableObject {
         timer?.invalidate()
         timer = nil
         window?.orderOut(nil)
+        page?.configuration.userContentController.removeAllScriptMessageHandlers()
+        window = nil
+        page = nil
+        isDrawn = false
     }
 
-    func approve() {
+    private func approve() {
         guard !waiting else { return }
         waiting = true
         declined = false
+        draw()
         Task {
             let approved = await Task.detached { Permission.request() }.value
             waiting = false
             declined = !approved
             check()
+            draw()
             if approved {
                 onApproval?()
                 onApproval = nil
@@ -58,31 +67,78 @@ final class Setup: ObservableObject {
         }
     }
 
-    func makeWindow() -> NSWindow {
-        let content = NSHostingController(rootView: SetupView(setup: self))
-        content.sizingOptions = .preferredContentSize
-        let window = SetupWindow(contentViewController: content)
-        window.styleMask = .borderless
+    private func makeWindow() {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.userContentController.add(self, name: "setup")
+        let page = SetupPage(frame: NSRect(x: 0, y: 0, width: 430, height: 510), configuration: configuration)
+        page.navigationDelegate = self
+        page.wantsLayer = true
+        page.layer?.cornerRadius = 22
+        page.layer?.cornerCurve = .continuous
+        page.layer?.masksToBounds = true
+        let window = SetupWindow(contentRect: page.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = page
         window.identifier = Self.windowID
         window.title = "Battery+"
         window.isReleasedWhenClosed = false
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = true
-        window.isMovableByWindowBackground = true
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.setContentSize(content.view.fittingSize)
-        return window
+        window.appearance = NSAppearance(named: .aqua)
+        window.center()
+        self.window = window
+        self.page = page
+        if let url = Bundle.main.url(forResource: "setup", withExtension: "html"), let html = try? String(contentsOf: url, encoding: .utf8) {
+            page.loadHTMLString(html, baseURL: nil)
+        }
+    }
+
+    // The window waits for the drawing, so it never flashes up empty.
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard webView === page else { return }
+        isDrawn = true
+        draw()
+        present()
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        action.navigationType == .other && !isDrawn ? .allow : .cancel
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any] else { return }
+        if let buttons = body["buttons"] as? [[Double]] {
+            page?.buttons = buttons.filter { $0.count == 4 }.map { NSRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
+        }
+        switch body["click"] as? String {
+        case "icon": OriginalIcon.openSettings()
+        case "allow": approve()
+        case "done", "later": close()
+        default: break
+        }
+    }
+
+    private func present() {
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+        window?.makeFirstResponder(page)
+    }
+
+    private func draw() {
+        guard isDrawn else { return }
+        let state = "{icon:\(iconHidden),controls:\(controlsAllowed),waiting:\(waiting),declined:\(declined),limits:\(ChargeLimit.canGoLower)}"
+        page?.evaluateJavaScript("show(\(state))") { _, _ in }
     }
 
     private func check() {
         let hidden = OriginalIcon.isHidden, allowed = Permission.isComplete
-        if hidden != iconHidden {
-            iconHidden = hidden
-            // Shows the tick without taking focus away from System Settings.
-            if hidden, window?.isVisible == true { window?.orderFrontRegardless() }
-        }
-        if allowed != controlsAllowed { controlsAllowed = allowed }
+        guard hidden != iconHidden || allowed != controlsAllowed else { return }
+        // Shows the tick without taking focus away from System Settings.
+        if hidden, !iconHidden, window?.isVisible == true { window?.orderFrontRegardless() }
+        iconHidden = hidden
+        controlsAllowed = allowed
+        draw()
     }
 
     private func startChecking() {
@@ -98,166 +154,16 @@ final class SetupWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 }
 
-struct SetupView: View {
-    @ObservedObject var setup: Setup
+// Dragging anywhere but a button moves the window.
+final class SetupPage: WKWebView {
+    var buttons: [NSRect] = []
 
-    private static let purple = Color(red: 0.64, green: 0.26, blue: 0.71)
-    private static let grey = Color(red: 0.67, green: 0.65, blue: 0.73)
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            GlowingBattery(full: setup.isComplete).padding(.bottom, 32)
-            Text(setup.isComplete ? "You're all set" : "Welcome to Battery+").font(.system(size: 20, weight: .semibold))
-            Text(subtitle).foregroundStyle(Self.grey).padding(.top, 4)
-            VStack(spacing: 10) {
-                iconStep
-                controlsStep
-            }
-            .padding(.vertical, 20)
-            if setup.isComplete {
-                button("Done", prominent: true) { setup.close() }.keyboardShortcut(.defaultAction)
-            } else {
-                button("Finish Later", prominent: false) { setup.close() }
-            }
-        }
-        .background { Button("Close") { setup.close() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
-        .font(.system(size: 13))
-        .foregroundStyle(.white)
-        .multilineTextAlignment(.center)
-        .padding(EdgeInsets(top: 40, leading: 24, bottom: 24, trailing: 24))
-        .frame(width: 430)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(Color(red: 0.07, green: 0.063, blue: 0.098))
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.13)))
-    }
-
-    private var subtitle: String {
-        if setup.isComplete { return "Click the battery in your menu bar to open Battery+." }
-        if setup.iconHidden || setup.controlsAllowed { return "One more thing to set up." }
-        return "It's in your menu bar now. Two quick things to set up."
-    }
-
-    @ViewBuilder
-    private var iconStep: some View {
-        if setup.iconHidden {
-            finished("Original icon hidden")
-        } else {
-            step(1, "Hide the original icon", "In Menu Bar settings, turn off Battery so you don't see two.") {
-                button("Open Settings", prominent: true) { OriginalIcon.openSettings() }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var controlsStep: some View {
-        let lower = ChargeLimit.canGoLower
-        if setup.controlsAllowed {
-            finished(lower ? "Low Power and charge limits allowed" : "Low Power Mode allowed")
-        } else {
-            step(2, lower ? "Allow Low Power and charge limits" : "Allow Low Power Mode",
-                 setup.declined ? "Not allowed yet. Everything else still works without it."
-                     : lower ? "macOS asks for your password once. This only covers those two controls."
-                     : "macOS asks for your password once. This only covers turning it on and off.",
-                 textColor: setup.declined ? Color(red: 1, green: 0.61, blue: 0.82) : Self.grey) {
-                if setup.waiting {
-                    ProgressView().controlSize(.small).accessibilityLabel("Waiting for your password")
-                } else {
-                    button(setup.declined ? "Try Again" : "Allow", prominent: true) { setup.approve() }
-                }
-            }
-        }
-    }
-
-    private func step(_ number: Int, _ title: String, _ text: String, textColor: Color = grey,
-                      @ViewBuilder action: () -> some View) -> some View {
-        row {
-            Text("\(number)")
-                .foregroundStyle(Color(red: 0.85, green: 0.76, blue: 1))
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(Color(red: 0.2, green: 0.15, blue: 0.31)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 14, weight: .medium))
-                Text(text).foregroundStyle(textColor).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            action()
-        }
-    }
-
-    private func finished(_ title: String) -> some View {
-        row {
-            Image(systemName: "checkmark")
-                .font(.system(size: 11, weight: .bold))
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(Self.purple))
-                .accessibilityLabel("Done")
-            Text(title).font(.system(size: 14, weight: .medium))
-            Spacer(minLength: 0)
-        }
-    }
-
-    private func row(@ViewBuilder content: () -> some View) -> some View {
-        HStack(spacing: 12, content: content)
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(red: 0.114, green: 0.102, blue: 0.153)))
-    }
-
-    private func button(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
-        Button(title, action: action).buttonStyle(SetupButtonStyle(prominent: prominent)).fixedSize()
-    }
-}
-
-private struct SetupButtonStyle: ButtonStyle {
-    let prominent: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(prominent ? Color(red: 0.08, green: 0.075, blue: 0.11) : .white)
-            .padding(.horizontal, 13)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(prominent ? .white : Color(red: 0.17, green: 0.16, blue: 0.22)))
-            .opacity(configuration.isPressed ? 0.7 : 1)
-    }
-}
-
-private struct GlowingBattery: View {
-    let full: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private let purple = Color(red: 0.48, green: 0.25, blue: 0.95)
-    private let pink = Color(red: 0.95, green: 0.25, blue: 0.66)
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
-        ZStack {
-            shape.fill(Color(red: 0.55, green: 0.525, blue: 0.61))
-                .shadow(color: purple.opacity(0.7), radius: 16, x: -7)
-                .shadow(color: pink.opacity(0.6), radius: 16, x: 7)
-            Rectangle().fill(.white)
-                .frame(width: full ? 104 : 81)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .clipShape(shape)
-            ZStack {
-                RoundedRectangle(cornerRadius: 3).frame(width: 12, height: 38)
-                RoundedRectangle(cornerRadius: 3).frame(width: 38, height: 12)
-            }
-            .foregroundStyle(LinearGradient(colors: [Color(red: 0.6, green: 0.27, blue: 0.78), Color(red: 0.7, green: 0.25, blue: 0.62)],
-                                            startPoint: .leading, endPoint: .trailing))
-        }
-        .frame(width: 104, height: 60)
-        .overlay(alignment: .trailing) {
-            UnevenRoundedRectangle(bottomTrailingRadius: 5, topTrailingRadius: 5)
-                .fill(full ? .white : Color(red: 0.655, green: 0.624, blue: 0.73))
-                .frame(width: 5, height: 18)
-                .offset(x: 9)
-        }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.5), value: full)
-        .accessibilityHidden(true)
+    override func mouseDown(with event: NSEvent) {
+        var point = convert(event.locationInWindow, from: nil)
+        if !isFlipped { point.y = bounds.height - point.y }
+        if buttons.contains(where: { $0.contains(point) }) { super.mouseDown(with: event) } else { window?.performDrag(with: event) }
     }
 }
 

@@ -74,4 +74,4 @@ Battery+ uses some undocumented parts of macOS, so an update could break a featu
 
 [MIT](LICENSE)
 
-The website's lettering is Davy's Crappy Writing by D. Rakowski, and isn't covered by the MIT licence.
+The lettering on the website and in the setup window is Davy's Crappy Writing by D. Rakowski, and isn't covered by the MIT licence.
