@@ -1,0 +1,120 @@
+:root {
+  --ink: #1b1626;
+  --sky1: #4a3a8c; --sky2: #7a4fa8; --sky3: #c96f9f; --sky4: #f5a58c;
+  --far: #7d5aa0; --grass: #8cc682; --shade: #76b070; --tuft: #5c9a62;
+  --cloud: #e4d3f2; --crayon: #b566d9; --window: #ffd25e; --label: #1b1626;
+}
+.night {
+  --sky1: #17133a; --sky2: #211b4d; --sky3: #2c2460; --sky4: #392e74;
+  --far: #282052; --grass: #2f6158; --shade: #27534c; --tuft: #1f453f;
+  --cloud: #5b539a; --crayon: #f5c22e; --window: #ffe07a; --label: #f6efdf;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #17133a; overflow: hidden; }
+h1, #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#town { display: block; width: 100vw; height: 100vh; height: 100dvh; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+[fill^="var"], [stroke^="var"] { transition: fill 1.2s, stroke 1.2s; }
+.ink { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.leaf.ink { fill: #f0914f; }
+/* The lettering inherits its color, plus a hair of extra weight so it reads when small. */
+.t { fill: var(--ink); stroke: var(--ink); stroke-width: 3px; stroke-linejoin: round; }
+.white, .code, .sky .t { fill: #fff; stroke: #fff; }
+.port { display: none; }
+.portrait .port { display: inline; }
+.portrait .land { display: none; }
+
+.label .t { fill: var(--label); stroke: var(--label); transition: fill 1.2s, stroke 1.2s; }
+.label.sky .t { fill: #fff; stroke: #fff; }
+.grow { transform: scale(calc(var(--g, 1) * .8)); }
+.steady { transform: scale(calc(var(--g, 1) * .72)); }
+.sky .grow { transform: none; }
+.portrait .grow { transform: scale(calc(var(--g, 1) * 1.02)); }
+.portrait .sky .grow { transform: scale(1.22); }
+.name .t, .burst .t { fill: #fff; stroke: var(--ink); stroke-width: 17px; paint-order: stroke; stroke-linejoin: round; }
+.other, .elsewhere .mac { display: none; }
+.elsewhere .other { display: inline; }
+
+.face { transition: transform .12s; }
+.download:hover .face { transform: translate(2px, 2px); }
+.download:active .face { transform: translate(5px, 6px); }
+
+.item[role], .balloon, .bird { cursor: pointer; }
+.item, .balloon, .bird, a { outline: none; }
+:is(.item, .balloon, .bird, a):focus-visible { outline: 3px dashed #fff; outline-offset: 6px; }
+#battery { cursor: ew-resize; touch-action: none; }
+.cloud { cursor: grab; touch-action: none; }
+.cloud:active { cursor: grabbing; }
+
+.tag { opacity: 0; transform: translateY(12px) scale(.7); transition: opacity .25s, transform .4s cubic-bezier(.3, 1.8, .5, 1); pointer-events: none; }
+.on > g > .tag { opacity: 1; transform: none; }
+#percent use { fill: var(--ink); stroke: var(--ink); stroke-width: 6px; stroke-linejoin: round; }
+.burst { opacity: 0; pointer-events: none; }
+
+#blades { animation: turn 16s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+.rays { animation: turn 60s linear infinite; }
+#sun, #moon { transition: transform 1.4s cubic-bezier(.5, 0, .2, 1), opacity .5s .7s; }
+#moon, .night #sun { transform: translateY(420px); opacity: 0; }
+.night #moon { transform: none; opacity: 1; transition-delay: 0s; }
+#stars { opacity: 0; transition: opacity 1.4s; }
+.night #stars { opacity: 1; }
+.drift { animation: drift 14s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: translateX(-22px); } to { transform: translateX(22px); } }
+.bob { animation: bob 4s ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(-10px); } }
+.sway:hover { animation: sway .5s ease-in-out 2 alternate; }
+@keyframes sway { 50% { transform: skewX(14deg); } }
+.crown, .pop { transform-box: fill-box; transform-origin: center; }
+.crown { transform-origin: 50% 100%; }
+.leaf { opacity: 0; }
+.on .crown { animation: shake .45s 2; }
+.on .leaf { animation: leaf 1.8s ease-in both; }
+@keyframes shake { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes leaf { 0% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), 100px) rotate(40deg); } }
+.sign { opacity: 0; transform: translateY(-14px) scaleY(.3); transition: opacity .2s, transform .45s cubic-bezier(.3, 1.8, .5, 1); }
+.bird.on .sign { opacity: 1; transform: none; }
+.steam path { opacity: 0; animation: steam 3s ease-in-out infinite; }
+.steam path:nth-child(2) { animation-delay: .8s; }
+.steam path:nth-child(3) { animation-delay: 1.6s; }
+@keyframes steam { 0% { opacity: 0; transform: translateY(12px); } 45% { opacity: .9; } 100% { opacity: 0; transform: translateY(-14px); } }
+.snore .t { fill: var(--label); stroke: var(--label); }
+.snore > g { animation: snore 3s infinite; }
+.snore > g + g { animation-delay: 1s; }
+@keyframes snore { 0% { opacity: 0; transform: translate(0, 8px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(12px, -20px); } }
+#head { transition: transform .5s cubic-bezier(.3, 1.9, .5, 1); }
+.open { opacity: 0; }
+#cat.on #head { transform: translateY(-22px); }
+#cat.on .open { opacity: 1; }
+#cat.on :is(.closed, .snore) { display: none; }
+#snail { animation: crawl 150s linear infinite; cursor: pointer; }
+@keyframes crawl { from { transform: translateX(-120px); } to { transform: translateX(1720px); } }
+
+[data-note] { cursor: pointer; }
+
+/* The note taped up beside whatever was clicked. site.js works out where. */
+#note { position: fixed; inset: auto; width: min(370px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); padding: 38px 30px 26px; border: 0; background: none; color: var(--ink); overflow: visible; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+#note::before { content: ""; position: absolute; inset: 5px 0 0 6px; background: #fff; border-radius: 22px; z-index: -1; }
+#note[open] { animation: stick .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes stick { from { opacity: 0; transform: translateY(-14px) scale(.9); } }
+.frame { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); overflow: visible; pointer-events: none; z-index: -1; }
+.frame path { stroke-width: 4px; vector-effect: non-scaling-stroke; }
+.tape { position: absolute; top: -18px; left: 50%; width: 130px; margin-left: -65px; }
+.tape path { fill: #e3b8f2; opacity: .85; }
+#note article > svg { display: block; max-width: 100%; height: auto; margin: 0 0 10px -10px; zoom: .82; }
+#note p + p { margin-top: 12px; }
+#note small { display: block; margin-top: 16px; font-size: 14px; color: #6a6275; }
+#close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; padding: 11px; border: 0; background: none; cursor: pointer; border-radius: 12px; }
+#close svg { display: block; width: 22px; }
+#close path { stroke-width: 3px; }
+#close:hover { background: #f1ecf6; }
+#close:focus { outline: none; }
+#close:focus-visible { outline: 3px dashed var(--ink); }
+.portrait #note { padding: 34px 24px 22px; font-size: 15px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #note { animation: none !important; }
+  #town * { animation: none !important; transition: none !important; }
+  .steam path { opacity: .8; }
+  #snail { transform: translateX(420px); }
+  .portrait #snail { transform: translateX(300px); }
+}
