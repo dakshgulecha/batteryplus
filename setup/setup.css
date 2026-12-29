@@ -1,0 +1,108 @@
+html, body {
+  margin: 0;
+  overflow: hidden;
+  background: #f8f1e1;
+  cursor: default;
+  -webkit-user-select: none;
+}
+
+#page, #page > * {
+  position: absolute;
+  inset: 0;
+  width: 430px;
+  height: 510px;
+}
+
+/* Only for VoiceOver. */
+#words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+svg {
+  display: block;
+}
+
+.button {
+  outline: none;
+}
+
+.button:hover .face {
+  opacity: .86;
+}
+
+.button:active .face {
+  transform: translate(1px, 2px);
+}
+
+.button:focus-visible .ring {
+  stroke: #5b2a86;
+  stroke-width: 2.5;
+  stroke-dasharray: 5 4;
+}
+
+/* Lines that draw themselves, up to --to. */
+.run, .fill {
+  stroke-dasharray: var(--to) 2;
+}
+
+.run {
+  --to: 1;
+  animation: draw .7s ease-in-out both;
+}
+
+.fill {
+  animation: draw 1.1s cubic-bezier(.45, .05, .4, 1) both;
+}
+
+.pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop .45s cubic-bezier(.3, 1.9, .5, 1) both;
+}
+
+.late {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: pop .5s cubic-bezier(.3, 1.7, .5, 1) both;
+}
+
+.nudge {
+  animation: nudge .9s ease-in-out infinite alternate;
+}
+
+.fade {
+  animation: fade .3s both;
+}
+
+.town {
+  animation: flood 1.3s cubic-bezier(.45, 0, .3, 1) both;
+}
+
+@keyframes draw {
+  from { stroke-dasharray: var(--from, 0) 2; }
+}
+
+@keyframes pop {
+  from { transform: scale(0); }
+}
+
+@keyframes nudge {
+  from { transform: translateY(-7px); }
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+@keyframes flood {
+  from { clip-path: circle(0 at 276px 402px); }
+  to { clip-path: circle(700px at 276px 402px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; }
+}

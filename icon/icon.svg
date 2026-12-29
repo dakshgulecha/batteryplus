@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-14.35 -14.35 228.7 228.7">
+  <defs>
+    <filter id="wobble" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4"/>
+      <feDisplacementMap in="SourceGraphic" scale="4"/>
+    </filter>
+    <filter id="crayon" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="7" result="bend"/>
+      <feDisplacementMap in="SourceGraphic" in2="bend" scale="4" result="bent"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="3"/>
+      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -7 4.7" result="grain"/>
+      <feComposite in="bent" in2="grain" operator="in"/>
+    </filter>
+    <path id="body" d="M58 66C82 63 112 68 134 65C148 64 153 72 152 84C154 98 150 112 152 120C150 133 140 135 128 134C104 137 78 132 56 135C42 135 36 128 37 114C34 100 38 90 36 80C37 69 46 66 58 66Z"/>
+    <path id="plus" d="M88 79C92 77 97 78 101 79C102 84 100 89 101 93C106 92 111 94 116 93C117 97 115 103 116 107C111 108 106 106 101 107C102 112 100 117 101 121C97 123 92 121 88 122C86 117 88 112 87 107C82 108 77 106 73 107C71 103 73 97 72 93C77 92 82 94 87 93C86 88 88 84 88 79Z"/>
+    <clipPath id="inside"><use href="#body"/></clipPath>
+  </defs>
+  <rect x="8" y="8" width="184" height="184" rx="42" fill="#f8f1e1"/>
+  <g transform="translate(-20 -20) scale(1.2)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M41 92L56 70L42 112L70 69L45 130L84 69L58 132L98 69L72 132L112 69L86 132L122 74L100 132L125 94L114 132" stroke="#b55fd8" stroke-width="10" clip-path="url(#inside)" filter="url(#crayon)"/>
+    <use href="#plus" fill="#f8f1e1" stroke="#231d2c" stroke-width="4" filter="url(#wobble)"/>
+    <g filter="url(#wobble)" stroke="#231d2c">
+      <use href="#body" stroke-width="5.5"/>
+      <path d="M50 69C76 65 108 65 138 67C151 69 151 80 151 92C150 104 154 114 149 126C143 136 124 132 108 134C86 134 66 137 50 132C38 128 38 116 38 104C38 92 34 82 40 74C43 69 50 67 60 68" stroke-width="2"/>
+      <path d="M160 87C170 89 170 111 160 113" stroke-width="6"/>
+    </g>
+  </g>
+</svg>

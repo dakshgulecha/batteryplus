@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src file: 'unsafe-inline'; script-src file:">
+  <title>Battery+</title>
+  <link rel="stylesheet" href="setup.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <filter id="w" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="4"/>
+        <feDisplacementMap in="SourceGraphic" scale="3.4"/>
+      </filter>
+    </defs>
+  </svg>
+  <div id="page"></div>
+  <p id="words" aria-live="polite"></p>
+  <script src="letters.js"></script>
+  <script src="setup.js"></script>
+</body>
+</html>
